@@ -60,6 +60,7 @@ _start:
     jmp .lire                   ; r8 est gardé : un mot coupé ne compte qu'une fois
 
     ; Préparer la ligne en partant de la fin : mots, puis lignes, puis octets
+    ; (bloc écrit avec l'aide d'une IA)
 .afficher:
     lea rsi, [sortie + LONGUEUR - 1]    ; rsi = dernier octet écrit
     mov byte [rsi], 10
