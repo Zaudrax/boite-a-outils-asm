@@ -12,7 +12,7 @@ LD := x86_64-linux-gnu-ld
 RUN := qemu-x86_64
 endif
 
-PROGRAMMES :=
+PROGRAMMES := majuscules
 
 all: $(PROGRAMMES)
 
