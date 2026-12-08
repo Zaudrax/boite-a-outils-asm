@@ -1,0 +1,7 @@
+# Fichiers objets
+*.o
+
+# Exécutables
+/majuscules
+/compte
+/inverse
