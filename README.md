@@ -13,7 +13,7 @@ Trois petits filtres de texte écrits en assembleur x86-64 (NASM) pour Linux, sa
 Sur Debian ou Ubuntu :
 
 ```bash
-sudo apt install nasm binutils make gdb gawk bsdextrautils
+sudo apt install nasm binutils make gdb gawk util-linux
 ```
 
 Sur un poste arm64, il faut en plus `binutils-x86-64-linux-gnu` et `qemu-user`. Le Makefile choisit les bonnes commandes selon la machine.
