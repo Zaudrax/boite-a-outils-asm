@@ -16,7 +16,7 @@ Sur Debian ou Ubuntu :
 sudo apt install nasm binutils make gdb gawk util-linux
 ```
 
-Sur un poste arm64, il faut en plus `binutils-x86-64-linux-gnu` et `qemu-user`. Le Makefile choisit les bonnes commandes selon la machine.
+Sur un poste arm64, il faut en plus `binutils-x86-64-linux-gnu`, `qemu-user` et `gdb-multiarch`.Le Makefile choisit les bonne commandes selon la machine. La dernière partie explique comment lancer les filtres et GDB sur ce poste.
 
 ## Construire
 
@@ -139,3 +139,41 @@ Le programme affiche le résultat et se termine avec le code 0.
 LE LAB 42
 [Inferior 1 (process 289565) exited normally]
 ```
+
+## Sur un poste arm64
+
+Les filtres restent des programmes x86-64 : un processeur arm64 ne sait pas les exécuter. `make` et `make test` s'en occupent seuls. Pour lancer un filtre à la main, on le confie à `qemu-x86_64`, qui traduit ses instructions à la volée :
+
+```console
+$ echo 'Le Lab 42' | qemu-x86_64 ./majuscules
+LE LAB 42
+$ printf 'un deux trois\n' | qemu-x86_64 ./compte
+14 1 3
+$ echo 'bonjour' | qemu-x86_64 ./inverse
+ruojnob
+```
+
+GDB ne peut pas démarrer de lui-même un programme x86-64 sur ce poste, donc `run` ne fonctionne pas. On démarre le programme sous QEMU, qui le bloque sur sa première instruction et attend GDB sur un port réseau. Il faut deux terminaux.
+
+Dans le premier, on lance le programme avec son entrée. Il attend sans rien afficher.
+
+```console
+$ qemu-x86_64 -g 1234 ./majuscules < entree.txt
+```
+
+Dans le second, on ouvre `gdb-multiarch`, qui comprend le x86-64, et on se connecte au port 1234.
+
+```console
+$ gdb-multiarch -q ./majuscules
+(gdb) target remote :1234
+Remote debugging using :1234
+_start () at majuscules.asm:16
+16	    mov rax, 0
+(gdb) break majuscules.asm:28
+Breakpoint 1 at 0x401027: file majuscules.asm, line 28.
+(gdb) continue
+Breakpoint 1, _start.convertir () at majuscules.asm:28
+28	    movzx eax, byte [tampon + rcx]  ; eax = octet en cours
+```
+
+La suite est la même que dans la session GDB ci-dessus, à deux différences près : `continue` remplace `run < entree.txt`, et `LE LAB 42` s'affiche dans le premier terminal
