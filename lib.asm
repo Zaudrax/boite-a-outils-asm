@@ -53,6 +53,7 @@ ecrire_chaine:
     mov eax, SYS_WRITE
     syscall                     ; rax = octets écrits ou -errno
     add rsp, 8
+    pop r12
     pop rbx
     ret
 
