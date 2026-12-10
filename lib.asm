@@ -15,8 +15,12 @@ global en_majuscules
 global compter_lignes
 global ouvrir_entree
 
-; size_t longueur(const char *chaine)
-; Compte les octets avant l'octet nul.
+; longueur
+; Rôle    : compte les octets d'une chaîne avant son octet nul.
+; Entrée  : rdi = adresse de la chaîne
+; Retour  : rax = nombre d'octets
+; Modifie : rax
+; En C    : size_t longueur(const char *chaine);
 longueur:
     xor eax, eax                ; rax = nombre d'octets comptés
 .boucle:
@@ -27,8 +31,14 @@ longueur:
 .fin:
     ret
 
-; long ecrire_chaine(int fd, const char *chaine)
-; Écrit la chaîne, sans son octet nul : write(fd, chaine, longueur(chaine)).
+; ecrire_chaine
+; Rôle    : écrit une chaîne sans son octet nul, avec
+;           write(fd, chaine, longueur(chaine)).
+; Entrées : edi = descripteur, rsi = adresse de la chaîne
+; Retour  : rax = octets écrits, ou -errno
+; Modifie : rax, rcx, rdx, rsi, rdi, r11 (rcx et r11 par syscall)
+;           rbx et r12 servent, mais sont sauvegardés puis restaurés
+; En C    : long ecrire_chaine(int fd, const char *chaine);
 ecrire_chaine:
     push rbx                    ; on sauvegarde rbx et r12 
     push r12
@@ -46,9 +56,13 @@ ecrire_chaine:
     pop rbx
     ret
 
-; size_t entier_vers_decimal(unsigned long valeur, char *tampon)
-; Écrit valeur en décimal dans tampon, suivie d'un octet nul.
-; Le tampon doit faire 21 octets donc 20 chiffres au plus, et l'octet nul.
+; entier_vers_decimal
+; Rôle    : écrit un entier non signé en décimal, suivi d'un octet nul.
+; Entrées : rdi = valeur, rsi = tampon d'au moins 21 octets
+;           (20 chiffres au plus, et l'octet nul)
+; Retour  : rax = nombre de chiffres écrits
+; Modifie : rax, rcx, rdx, r8, r9
+; En C    : size_t entier_vers_decimal(unsigned long valeur, char *tampon);
 entier_vers_decimal:
     mov r8, 10                  ; r8 = diviseur
 
@@ -78,8 +92,12 @@ entier_vers_decimal:
     mov rax, rcx
     ret
 
-; void en_majuscules(char *tampon, size_t n)
-; Remplace sur place les lettres de a à z par des majuscules.
+; en_majuscules
+; Rôle    : remplace sur place les lettres de a à z par des majuscules.
+; Entrées : rdi = adresse du tampon, rsi = nombre d'octets
+; Retour  : aucun
+; Modifie : rax, rcx
+; En C    : void en_majuscules(char *tampon, size_t n);
 en_majuscules:
     xor ecx, ecx                ; rcx = position dans le tampon
 .boucle:
@@ -98,8 +116,12 @@ en_majuscules:
 .fin:
     ret
 
-; size_t compter_lignes(const char *tampon, size_t n)
-; Compte les octets de saut de ligne (10) parmi les n premiers.
+; compter_lignes
+; Rôle    : compte les sauts de ligne (octet 10) dans un tampon.
+; Entrées : rdi = adresse du tampon, rsi = nombre d'octets
+; Retour  : rax = nombre de sauts de ligne
+; Modifie : rax, rcx
+; En C    : size_t compter_lignes(const char *tampon, size_t n);
 compter_lignes:
     xor eax, eax                ; rax = sauts de ligne trouvés
     xor ecx, ecx                ; rcx = position dans le tampon
@@ -115,9 +137,13 @@ compter_lignes:
 .fin:
     ret
 
-; long ouvrir_entree(long argc, char **argv)
-; Sans argument, renvoie 0 (l'entrée standard).
-; Sinon, renvoie open(argv[1], O_RDONLY) : un descripteur ou -errno.
+; ouvrir_entree
+; Rôle    : choisit l'entrée d'un filtre : l'entrée standard s'il n'y a
+;           pas d'argument, sinon le fichier argv[1] ouvert en lecture.
+; Entrées : rdi = argc, rsi = adresse de argv[0]
+; Retour  : rax = 0 sans argument, sinon un descripteur ou -errno
+; Modifie : rax ; avec un argument, aussi rcx, rdx, rsi, rdi, r11
+; En C    : long ouvrir_entree(long argc, char **argv);
 ouvrir_entree:
     xor eax, eax                ; rax = 0 : l'entrée standard
     cmp rdi, 2
