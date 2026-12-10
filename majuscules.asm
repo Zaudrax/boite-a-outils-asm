@@ -4,6 +4,8 @@
 
 TAILLE  equ 4096                ; taille d'un bloc de lecture
 
+extern en_majuscules            ; lib.asm
+
 section .bss
 tampon  resb TAILLE             ; le bloc en cours de traitement
 
@@ -20,22 +22,12 @@ _start:
     syscall
     cmp rax, 0
     jle .fin                    ; 0 : plus rien à lire (négatif : erreur)
-    mov rbx, rax                ; rbx = nombre d'octets lus, conservé par syscall
+    mov rbx, rax                ; rbx = nombre d'octets lus, conservé par syscall et call
 
-    ; Convertir le bloc, un octet à la fois
-    xor rcx, rcx                ; rcx = position dans le tampon
-.convertir:
-    movzx eax, byte [tampon + rcx]  ; eax = octet en cours
-    cmp eax, 'a'
-    jb .suivant                 ; avant 'a' : pas une minuscule
-    cmp eax, 'z'
-    ja .suivant                 ; après 'z' : pas une minuscule
-    sub eax, 32                 ; 'a' vaut 97 et 'A' vaut 65 : 32 d'écart
-    mov [tampon + rcx], al
-.suivant:
-    inc rcx
-    cmp rcx, rbx
-    jb .convertir
+    ; Convertir le bloc : en_majuscules(tampon, rbx)
+    mov rdi, tampon
+    mov rsi, rbx
+    call en_majuscules
 
     ; Écrire le bloc : write(1, tampon, rbx), puis lire le suivant
     mov rax, 1
