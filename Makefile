@@ -20,8 +20,9 @@ all: $(PROGRAMMES)
 %.o: %.asm
 	nasm -f elf64 -g -F dwarf $< -o $@
 
-%: %.o
-	$(LD) $< -o $@
+# On lie chaque filtre avec lib.o, qui n'est assemblé qu'une fois
+$(PROGRAMMES): %: %.o lib.o
+	$(LD) $^ -o $@
 
 test: all
 	RUN="$(RUN)" ./tests.sh
