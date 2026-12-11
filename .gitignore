@@ -7,5 +7,6 @@
 /inverse
 /test_lib
 
-# Fichier d'essai de la session GDB
+# Fichiers d'essai du README (session GDB, traces strace)
 /entree.txt
+/trace.txt
