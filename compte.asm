@@ -4,20 +4,24 @@
 ; et le saut de ligne.
 
 TAILLE  equ 4096                ; taille d'un bloc de lecture
-LONGUEUR equ 63                 ; 3 nombres de 20 chiffres, 2 espaces, 1 saut de ligne
+LONGUEUR equ 64                 ; 3 nombres de 20 chiffres, 2 espaces, 1 saut de ligne, 1 octet nul
+
+extern compter_lignes           ; lib.asm
+extern entier_vers_decimal
+extern ecrire_chaine
 
 section .data
 compteurs dq 0, 0, 0            ; octets, lignes, mots (8 octets chacun)
 
 section .bss
 tampon  resb TAILLE             ; le bloc en cours de lecture
-sortie  resb LONGUEUR           ; la ligne à afficher, remplie par la fin
+sortie  resb LONGUEUR           ; la ligne à afficher
 
 section .text
 global _start
 
 _start:
-    xor r8, r8                  ; r8 = 1 si on est dans un mot, 0 sinon
+    xor r12, r12                ; r12 = 1 si on est dans un mot, 0 sinon
 
     ; Lire un bloc : read(0, tampon, TAILLE)
 .lire:
@@ -31,66 +35,61 @@ _start:
     mov rbx, rax                ; rbx = nombre d'octets lus
     add [compteurs], rbx        ; total des octets
 
-    ; Examiner le bloc, un octet à la fois
+    ; Compter les lignes du bloc : compter_lignes(tampon, rbx)
+    mov rdi, tampon
+    mov rsi, rbx
+    call compter_lignes
+    add [compteurs + 8], rax
+
+    ; Compter les mots, un octet à la fois
     xor rcx, rcx                ; rcx = position dans le tampon
 .examiner:
     movzx eax, byte [tampon + rcx]  ; eax = octet en cours
     cmp eax, 10
-    je .ligne
+    je .separateur
     cmp eax, ' '
     je .separateur
     cmp eax, 9                  ; tabulation
     je .separateur
 
     ; Ni espace, ni tabulation, ni saut de ligne : on est dans un mot
-    cmp r8, 1
+    cmp r12, 1
     je .suivant                 ; mot déjà compté à sa première lettre
     inc qword [compteurs + 16]  ; un mot de plus
-    mov r8, 1
+    mov r12, 1
     jmp .suivant
 
-.ligne:
-    inc qword [compteurs + 8]   ; une ligne de plus
 .separateur:
-    xor r8, r8                  ; le mot est fini
+    xor r12, r12                ; le mot est fini
 .suivant:
     inc rcx
     cmp rcx, rbx
     jb .examiner
-    jmp .lire                   ; r8 est gardé : un mot coupé ne compte qu'une fois
+    jmp .lire                   ; r12 est gardé : un mot coupé ne compte qu'une fois
 
-    ; Préparer la ligne en partant de la fin : mots, puis lignes, puis octets
-    ; (bloc écrit avec l'aide d'une IA)
+    ; Préparer la ligne : chaque nombre suivi d'un espace
 .afficher:
-    lea rsi, [sortie + LONGUEUR - 1]    ; rsi = dernier octet écrit
-    mov byte [rsi], 10
-    mov rbx, 2                  ; rbx = numéro du compteur (2, 1, 0)
-    mov rcx, 10                 ; rcx = diviseur
+    xor r12, r12                ; r12 = numéro du compteur (0, 1, 2)
+    xor r13, r13                ; r13 = position dans sortie
 .nombre:
-    mov rax, [compteurs + rbx*8]
-.chiffre:
-    xor rdx, rdx
-    div rcx                     ; rdx = dernier chiffre, rax = le reste du nombre
-    add dl, '0'                 ; chiffre -> caractère
-    dec rsi
-    mov [rsi], dl
-    cmp rax, 0
-    jne .chiffre
+    mov rdi, [compteurs + r12*8]
+    lea rsi, [sortie + r13]
+    call entier_vers_decimal    ; rax = nombre de chiffres écrits
+    add r13, rax
+    mov byte [sortie + r13], ' '
+    inc r13
+    inc r12
+    cmp r12, 3
+    jb .nombre
 
-    cmp rbx, 0
-    je .ecrire                  ; les trois nombres sont prêts
-    dec rsi
-    mov byte [rsi], ' '
-    dec rbx
-    jmp .nombre
+    ; Le dernier espace devient un saut de ligne, suivi de l'octet nul
+    mov byte [sortie + r13 - 1], 10
+    mov byte [sortie + r13], 0
 
-    ; Écrire la ligne : write(1, rsi, longueur)
-.ecrire:
-    mov rax, 1
-    mov rdi, 1
-    mov rdx, sortie + LONGUEUR
-    sub rdx, rsi                ; longueur = fin du tampon - premier caractère
-    syscall
+    ; Écrire la ligne : ecrire_chaine(1, sortie)
+    mov edi, 1
+    mov rsi, sortie
+    call ecrire_chaine
 
     ; Terminer : exit(0)
     mov rax, 60
