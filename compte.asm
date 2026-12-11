@@ -2,11 +2,13 @@
 ; le nombre d'octets, de lignes et de mots, séparés par un espace.
 ; Un mot est une suite de caractères autres que l'espace, la tabulation
 ; et le saut de ligne.
+; Avec un argument, lit le fichier qu'il nomme au lieu de l'entrée standard.
 
 TAILLE  equ 4096                ; taille d'un bloc de lecture
 LONGUEUR equ 64                 ; 3 nombres de 20 chiffres, 2 espaces, 1 saut de ligne, 1 octet nul
 
-extern compter_lignes           ; lib.asm
+extern ouvrir_entree            ; lib.asm
+extern compter_lignes
 extern entier_vers_decimal
 extern ecrire_chaine
 
@@ -21,12 +23,18 @@ section .text
 global _start
 
 _start:
+    ; Choisir l'entrée : ouvrir_entree(argc, argv)
+    mov rdi, [rsp]              ; rdi = argc, en haut de la pile
+    lea rsi, [rsp + 8]          ; rsi = argv, l'adresse de argv[0] juste au-dessus
+    call ouvrir_entree
+    mov r15, rax                ; r15 = descripteur à lire (0 : entrée standard)
+
     xor r12, r12                ; r12 = 1 si on est dans un mot, 0 sinon
 
-    ; Lire un bloc : read(0, tampon, TAILLE)
+    ; Lire un bloc : read(r15, tampon, TAILLE)
 .lire:
     mov rax, 0
-    mov rdi, 0
+    mov rdi, r15
     mov rsi, tampon
     mov rdx, TAILLE
     syscall
@@ -91,7 +99,15 @@ _start:
     mov rsi, sortie
     call ecrire_chaine
 
+    ; Fermer le fichier s'il y en a un : close(r15)
+    cmp r15, 0
+    jle .termine                ; 0 : entrée standard, rien à fermer (négatif : échec de open)
+    mov rax, 3
+    mov rdi, r15
+    syscall
+
     ; Terminer : exit(0)
+.termine:
     mov rax, 60
     xor rdi, rdi
     syscall
