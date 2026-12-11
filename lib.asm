@@ -37,12 +37,12 @@ longueur:
 ; Entrées : edi = descripteur, rsi = adresse de la chaîne
 ; Retour  : rax = octets écrits, ou -errno
 ; Modifie : rax, rcx, rdx, rsi, rdi, r11 (rcx et r11 par syscall)
-;           rbx et r12 servent, mais sont sauvegardés puis restaurés
+;           rbx et r12 sont sauvegardés puis restaurés
 ; En C    : long ecrire_chaine(int fd, const char *chaine);
 ecrire_chaine:
-    push rbx                    ; on sauvegarde rbx et r12 
+    push rbx                     ; on sauvegarde rbx et r12
     push r12
-    sub rsp, 8                  ; alignée sur 16 octets avant le call
+    sub rsp, 8                  ; pile alignée sur 16 octets avant le call
     mov ebx, edi                ; ebx = fd, gardé pendant l'appel à longueur
     mov r12, rsi                ; r12 = chaîne, idem
     mov rdi, rsi
@@ -139,8 +139,8 @@ compter_lignes:
     ret
 
 ; ouvrir_entree
-; Rôle    : choisit l'entrée d'un filtre : l'entrée standard s'il n'y a
-;           pas d'argument, sinon le fichier argv[1] ouvert en lecture.
+    ; Rôle    : ouvre argv[1] en lecture, ou garde l'entrée standard
+;           s'il n'y a pas d'argument.
 ; Entrées : rdi = argc, rsi = adresse de argv[0]
 ; Retour  : rax = 0 sans argument, sinon un descripteur ou -errno
 ; Modifie : rax ; avec un argument, aussi rcx, rdx, rsi, rdi, r11
@@ -151,7 +151,7 @@ ouvrir_entree:
     jl .fin                     ; argc < 2 : seulement le nom du programme
     mov rdi, [rsi + 8]          ; rdi = argv[1], 8 octets après argv[0]
     mov esi, O_RDONLY
-    xor edx, edx                ; mode : sert seulement à la création
+    xor edx, edx                 ; mode : inutile, on ne crée pas de fichier
     mov eax, SYS_OPEN
     syscall
 .fin:
