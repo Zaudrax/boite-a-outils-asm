@@ -3,9 +3,11 @@
 
 TAILLE  equ 257                 ; 256 caractères et le saut de ligne
 
+extern ecrire_chaine            ; lib.asm
+
 section .bss
 ligne   resb TAILLE             ; la ligne lue
-envers  resb TAILLE + 1         ; la ligne retournée et son saut de ligne
+envers  resb TAILLE + 2         ; la ligne retournée, son saut de ligne et l'octet nul
 
 section .text
 global _start
@@ -52,14 +54,13 @@ _start:
     inc rdx                     ; rdx avance dans envers
     jmp .copier
 
-    ; Écrire la ligne : write(1, envers, rdx)
+       ; Écrire la ligne : ecrire_chaine(1, envers)
 .ecrire:
     mov byte [envers + rdx], 10
-    inc rdx                     ; le saut de ligne compte aussi
-    mov rax, 1
-    mov rdi, 1
+    mov byte [envers + rdx + 1], 0
+    mov edi, 1
     mov rsi, envers
-    syscall
+    call ecrire_chaine
 
     ; Terminer : exit(0)
 .fin:
