@@ -3,6 +3,7 @@
 ; Un mot est une suite de caractères autres que l'espace, la tabulation
 ; et le saut de ligne.
 ; Avec un argument, lit le fichier qu'il nomme au lieu de l'entrée standard.
+; En cas d'échec : un message sur la sortie d'erreur et le code de sortie 1.
 
 TAILLE  equ 4096                ; taille d'un bloc de lecture
 LONGUEUR equ 64                 ; 3 nombres de 20 chiffres, 2 espaces, 1 saut de ligne, 1 octet nul
@@ -15,6 +16,12 @@ extern ecrire_chaine
 section .data
 compteurs dq 0, 0, 0            ; octets, lignes, mots (8 octets chacun)
 
+section .rodata
+msg_usage      db "compte : trop d'arguments (usage : compte [FICHIER])", 10, 0
+msg_ouverture  db "compte : impossible d'ouvrir le fichier", 10, 0
+msg_lecture    db "compte : impossible de lire l'entrée", 10, 0
+msg_ecriture   db "compte : impossible d'écrire la sortie", 10, 0
+
 section .bss
 tampon  resb TAILLE             ; le bloc en cours de lecture
 sortie  resb LONGUEUR           ; la ligne à afficher
@@ -23,10 +30,18 @@ section .text
 global _start
 
 _start:
-    ; Choisir l'entrée : ouvrir_entree(argc, argv)
+    ; Vérifier les arguments : un fichier au plus
     mov rdi, [rsp]              ; rdi = argc, en haut de la pile
+    xor r14, r14                ; r14 = code de sortie, 0 tant que tout va bien
+    xor r15, r15                ; r15 = descripteur à lire, 0 tant que rien n'est ouvert
+    cmp rdi, 2
+    jg .usage                   ; argc > 2 : plus d'un argument
+
+    ; Choisir l'entrée : ouvrir_entree(argc, argv)
     lea rsi, [rsp + 8]          ; rsi = argv, l'adresse de argv[0] juste au-dessus
     call ouvrir_entree
+    cmp rax, 0
+    jl .erreur_ouverture        ; négatif : open a échoué (-errno)
     mov r15, rax                ; r15 = descripteur à lire (0 : entrée standard)
 
     xor r12, r12                ; r12 = 1 si on est dans un mot, 0 sinon
@@ -39,7 +54,8 @@ _start:
     mov rdx, TAILLE
     syscall
     cmp rax, 0
-    jle .afficher               ; 0 : plus rien à lire (négatif : erreur)
+    jl .erreur_lecture          ; négatif : read a échoué (-errno)
+    je .afficher                ; 0 : plus rien à lire
     mov rbx, rax                ; rbx = nombre d'octets lus
     add [compteurs], rbx        ; total des octets
 
@@ -98,16 +114,37 @@ _start:
     mov edi, 1
     mov rsi, sortie
     call ecrire_chaine
+    cmp rax, 0
+    jl .erreur_ecriture         ; négatif : write a échoué (-errno)
 
     ; Fermer le fichier s'il y en a un : close(r15)
+.fin:
     cmp r15, 0
-    jle .termine                ; 0 : entrée standard, rien à fermer (négatif : échec de open)
+    je .termine                 ; entrée standard : rien à fermer
     mov rax, 3
     mov rdi, r15
     syscall
 
-    ; Terminer : exit(0)
+    ; Terminer : exit(r14)
 .termine:
     mov rax, 60
-    xor rdi, rdi
+    mov rdi, r14
     syscall
+
+    ; Échecs : le message sur la sortie d'erreur, puis fermeture et code 1
+.usage:
+    mov rsi, msg_usage
+    jmp .echec
+.erreur_ouverture:
+    mov rsi, msg_ouverture
+    jmp .echec
+.erreur_lecture:
+    mov rsi, msg_lecture
+    jmp .echec
+.erreur_ecriture:
+    mov rsi, msg_ecriture
+.echec:
+    mov edi, 2
+    call ecrire_chaine          ; ecrire_chaine(2, message)
+    mov r14, 1
+    jmp .fin
